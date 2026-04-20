@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RealTime Pro</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:ui-monospace,Menlo,monospace}
+:root{
+  --bg:#0b0c0f;--card:#13151a;--card2:#1a1d24;--text:#e4e6eb;--muted:#8a8f98;
+  --accent:#58a6ff;--green:#56d364;--red:#f85149;--yellow:#d29922;--border:#21262d;
+  --radius:16px;--shadow:0 12px 40px rgba(0,0,0,.4)
+}
+body{background:var(--bg);color:var(--text);padding:16px;min-height:100vh}
+h1{font-size:1.4rem;margin-bottom:4px}h2{font-size:1rem;font-weight:600}
+button{
+  background:var(--accent);color:#0b0c0f;border:none;border-radius:10px;
+  padding:12px 18px;font-weight:700;cursor:pointer;transition:.15s;
+  font-family:inherit;touch-action:manipulation
+}
+button:hover{filter:brightness(1.1)}button:active{transform:scale(.96)}
+button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--border)}
+button.danger{background:var(--red);color:#fff}
+button.success{background:var(--green);color:#0b0c0f}
+input,select{
+  background:var(--card2);border:1px solid var(--border);border-radius:10px;
+  padding:10px 14px;color:var(--text);font-family:inherit;outline:none
+}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.grid{
+  display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+  max-width:1400px;margin:0 auto
+}
+.card{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:20px;box-shadow:var(--shadow)
+}
+.card h2{margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.flex{display:flex;gap:10px;align-items:center}
+.flex-between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.flex-col{display:flex;flex-direction:column;gap:12px}
+.flex-wrap{flex-wrap:wrap}
+.flex-center{justify-content:center}
+.w-full{width:100%}
+.text-sm{font-size:.875rem;color:var(--muted)}
+.text-xs{font-size:.75rem;color:var(--muted)}
+.text-green{color:var(--green)}.text-red{color:var(--red)}.text-yellow{color:var(--yellow)}
+.display{
+  font-size:3.5rem;font-weight:700;text-align:center;margin:20px 0;
+  font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1
+}
+.display-sm{font-size:2.2rem}
+.display-xs{font-size:1.8rem}
+.badge{
+  font-size:.75rem;padding:4px 12px;border-radius:999px;background:var(--card2);
+  border:1px solid var(--border)
+}
+.list{list-style:none;display:flex;flex-direction:column;gap:6px;max-height:200px;overflow:auto}
+.list li{
+  background:var(--card2);padding:8px 12px;border-radius:8px;border:1px solid var(--border);
+  display:flex;justify-content:space-between;font-size:.9rem
+}
+.scroll::-webkit-scrollbar{width:6px}.scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.header{grid-column:1/-1}
+.footer{grid-column:1/-1;text-align:center;margin-top:8px;color:var(--muted);font-size:.8rem}
+.blink{animation:blink 1s infinite}
+@keyframes blink{0%,50%{opacity:1}51%,100%{opacity:.3}}
+@media(max-width:400px){.display{font-size:2.8rem}.display-sm{font-size:1.8rem}body{padding:10px}}
+</style>
+</head>
+<body>
+<div class="grid">
+  <header class="header card flex-between flex-wrap">
+    <div>
+      <h1>⚡ RealTime Pro</h1>
+      <div class="text-sm">All clocks sync to your device time</div>
+    </div>
+    <div class="flex flex-wrap">
+      <span class="badge" id="timezone"></span>
+      <span class="badge" id="fps">60 FPS</span>
+      <button class="ghost" id="downloadSelf">📥 Download App</button>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2>🕐 Local Time</h2>
+    <div class="display" id="localTime">00:00:00</div>
+    <div class="text-sm flex-center" id="localDate">Loading...</div>
+    <div class="display-sm text-center text-muted" id="localMs">.000</div>
+  </section>
+
+  <section class="card">
+    <h2>⏱️ Stopwatch</h2>
+    <div class="display" id="stopwatch">00:00:00</div>
+    <div class="display-xs text-center text-muted" id="stopwatchMs">.000</div>
+    <div class="flex flex-center" style="margin-top:16px">
+      <button id="swStart">Start</button>
+      <button class="ghost" id="swLap" disabled>Lap</button>
+      <button class="danger" id="swReset">Reset</button>
+    </div>
+    <ul id="laps" class="list scroll" style="margin-top:16px"></ul>
+  </section>
+
+  <section class="card">
+    <h2>⏲️ Countdown Timer</h2>
+    <div class="display" id="timer">00:00:00</div>
+    <div class="flex flex-wrap flex-center" style="margin:16px 0">
+      <input id="timerH" type="number" min="0" max="23" placeholder="HH" style="width:70px">
+      <input id="timerM" type="number" min="0" max="59" placeholder="MM" style="width:70px">
+      <input id="timerS" type="number" min="0" max="59" placeholder="SS" style="width:70px">
+    </div>
+    <div class="flex flex-center">
+      <button class="success" id="timerStart">Start</button>
+      <button class="ghost" id="timerPause" disabled>Pause</button>
+      <button class="danger" id="timerReset">Reset</button>
+    </div>
+    <div class="text-center text-sm" style="margin-top:12px">
+      <span id="timerStatus">Set time and start</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>🌍 World Clock</h2>
+    <div class="flex-col">
+      <div class="flex-between">
+        <div>
+          <div class="text-sm">New York</div>
+          <div class="display-xs" id="nyTime">--:--:--</div>
+        </div>
+        <span class="badge" id="nyDiff">--</span>
+      </div>
+      <div class="flex-between">
+        <div>
+          <div class="text-sm">London</div>
+          <div class="display-xs" id="londonTime">--:--:--</div>
+        </div>
+        <span class="badge" id="londonDiff">--</span>
+      </div>
+      <div class="flex-between">
+        <div>
+          <div class="text-sm">Tokyo</div>
+          <div class="display-xs" id="tokyoTime">--:--:--</div>
+        </div>
+        <span class="badge" id="tokyoDiff">--</span>
+      </div>
+      <div class="flex-between">
+        <div>
+          <div class="text-sm">Lagos</div>
+          <div class="display-xs" id="lagosTime">--:--:--</div>
+        </div>
+        <span class="badge text-green">Your TZ</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>🍅 Pomodoro <span class="badge" id="pomoMode">Work</span></h2>
+    <div class="display" id="pomoTime">25:00</div>
+    <div class="flex flex-center" style="margin:16px 0">
+      <button class="success" id="pomoStart">Start</button>
+      <button class="ghost" id="pomoPause" disabled>Pause</button>
+      <button class="danger" id="pomoReset">Reset</button>
+    </div>
+    <div class="flex-between text-sm">
+      <label>Work <input id="workMin" type="number" value="25" min="1" max="60" style="width:60px"></label>
+      <label>Break <input id="breakMin" type="number" value="5" min="1" max="30" style="width:60px"></label>
+      <span>Sessions: <strong id="pomoSessions">0</strong></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>🔢 Unix Timestamp</h2>
+    <div class="display-sm text-center" id="unix">0</div>
+    <div class="text-center text-sm" style="margin:16px 0">Seconds since Jan 1, 1970 UTC</div>
+    <div class="flex">
+      <input id="unixInput" class="w-full" placeholder="Paste timestamp..." type="number">
+      <button class="ghost" id="unixConvert">Convert</button>
+    </div>
+    <div class="text-sm text-center" style="margin-top:12px" id="unixResult"></div>
+  </section>
+
+  <footer class="footer">
+    Updates every 10ms. All data stays in your browser. Press F11 for fullscreen.
+  </footer>
+</div>
+
+<script>
+const $ = q => document.querySelector(q);
+const fmt2 = n => String(n).padStart(2,'0');
+const fmt3 = n => String(n).padStart(3,'0');
+const now = () => new Date();
+
+let frames = 0, lastTime = performance.now();
+function updateFPS(){
+  frames++;
+  const t = performance.now();
+  if(t - lastTime >= 1000){
+    $('#fps').textContent = `${frames} FPS`;
+    frames = 0; lastTime = t;
+  }
+}
+
+function updateClock(){
+  const d = now();
+  const h = fmt2(d.getHours()), m = fmt2(d.getMinutes()), s = fmt2(d.getSeconds());
+  const ms = fmt3(d.getMilliseconds());
+  $('#localTime').textContent = `${h}:${m}:${s}`;
+  $('#localMs').textContent = `.${ms}`;
+  $('#localDate').textContent = d.toLocaleDateString(undefined,{
+    weekday:'long',year:'numeric',month:'long',day:'numeric'
+  });
+  $('#unix').textContent = Math.floor(d.getTime() / 1000);
+  $('#timezone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+function updateWorldClock(){
+  const d = now();
+  const opts = {hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false};
+  const ny = new Date(d.toLocaleString('en-US',{timeZone:'America/New_York'}));
+  const london = new Date(d.toLocaleString('en-US',{timeZone:'Europe/London'}));
+  const tokyo = new Date(d.toLocaleString('en-US',{timeZone:'Asia/Tokyo'}));
+  const lagos = new Date(d.toLocaleString('en-US',{timeZone:'Africa/Lagos'}));
+  $('#nyTime').textContent = ny.toLocaleTimeString('en-GB',opts);
+  $('#londonTime').textContent = london.toLocaleTimeString('en-GB',opts);
+  $('#tokyoTime').textContent = tokyo.toLocaleTimeString('en-GB',opts);
+  $('#lagosTime').textContent = lagos.toLocaleTimeString('en-GB',opts);
+  const localH = d.getHours();
+  $('#nyDiff').textContent = `${ny.getHours()-localH>=0?'+':''}${ny.getHours()-localH}h`;
+  $('#londonDiff').textContent = `${london.getHours()-localH>=0?'+':''}${london.getHours()-localH}h`;
+  $('#tokyoDiff').textContent = `${tokyo.getHours()-localH>=0?'+':''}${tokyo.getHours()-localH}h`;
+}
+
+let swStart = 0, swElapsed = 0, swRunning = false, swLaps = [];
+function updateStopwatch(){
+  if(swRunning) swElapsed = Date.now() - swStart;
+  const totalMs = swElapsed;
+  const ms = totalMs % 1000, s = Math.floor(totalMs / 1000) % 60;
+  const m = Math.floor(totalMs / 60000) % 60, h = Math.floor(totalMs / 3600000);
+  $('#stopwatch').textContent = `${fmt2(h)}:${fmt2(m)}:${fmt2(s)}`;
+  $('#stopwatchMs').textContent = `.${fmt3(ms)}`;
+}
+$('#swStart').onclick = () => {
+  if(!swRunning){
+    swRunning = true; swStart = Date.now() - swElapsed;
+    $('#swStart').textContent = 'Pause'; $('#swLap').disabled = false;
+  } else {
+    swRunning = false; $('#swStart').textContent = 'Resume'; $('#swLap').disabled = true;
+  }
+};
+$('#swLap').onclick = () => {
+  if(!swRunning) return;
+  swLaps.unshift(swElapsed);
+  $('#laps').innerHTML = swLaps.slice(0,10).map((lap,i) => {
+    const ms = lap % 1000, s = Math.floor(lap/1000)%60;
+    const m = Math.floor(lap/60000)%60, h = Math.floor(lap/3600000);
+    return `<li><span>Lap ${swLaps.length-i}</span><span>${fmt2(h)}:${fmt2(m)}:${fmt2(s)}.${fmt3(ms)}</span></li>`;
+  }).join('');
+};
+$('#swReset').onclick = () => {
+  swRunning = false; swElapsed = 0; swLaps = [];
+  $('#swStart').textContent = 'Start'; $('#swLap').disabled = true; $('#laps').innerHTML = '';
+  updateStopwatch();
+};
+
+let timerEnd = 0, timerRemaining = 0, timerRunning = false, timerPaused = false;
+function updateTimer(){
+  if(timerRunning &&!timerPaused){
+    timerRemaining = Math.max(0, timerEnd - Date.now());
+    if(timerRemaining === 0){
+      timerRunning = false;
+      $('#timerStatus').textContent = 'Time\'s up! 🔔';
+      $('#timerStatus').classList.add('blink','text-green');
+      new Audio('data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=').play().catch(()=>{});
+      if('Notification' in window && Notification.permission === 'granted') {
+        new Notification('Timer Complete', {body: 'Your countdown finished'});
+      }
+    }
+  }
+  const s = Math.floor(timerRemaining / 1000) % 60;
+  const m = Math.floor(timerRemaining / 60000) % 60;
+  const h = Math.floor(timerRemaining / 3600000);
+  $('#timer').textContent = `${fmt2(h)}:${fmt2(m)}:${fmt2(s)}`;
+}
+$('#timerStart').onclick = () => {
+  if(timerRunning) return;
+  const h = parseInt($('#timerH').value) || 0;
+  const m = parseInt($('#timerM').value) || 0;
+  const s = parseInt($('#timerS').value) || 0;
+  const total = (h*3600 + m*60 + s) * 1000;
+  if(total === 0) return $('#timerStatus').textContent = 'Set time first';
+  if('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+  timerEnd = Date.now() + total; timerRemaining = total;
+  timerRunning = true; timerPaused = false;
+  $('#timerStatus').textContent = 'Running...';
+  $('#timerStatus').classList.remove('blink','text-green');
+  $('#timerStart').disabled = true; $('#timerPause').disabled = false;
+};
+$('#timerPause').onclick = () => {
+  if(!timerRunning) return;
+  timerPaused =!timerPaused;
+  if(timerPaused){
+    timerRemaining = timerEnd - Date.now();
+    $('#timerPause').textContent = 'Resume'; $('#timerStatus').textContent = 'Paused';
+  } else {
+    timerEnd = Date.now() + timerRemaining;
+    $('#timerPause').textContent = 'Pause'; $('#timerStatus').textContent = 'Running...';
+  }
+};
+$('#timerReset').onclick = () => {
+  timerRunning = false; timerPaused = false; timerRemaining = 0;
+  $('#timerStart').disabled = false; $('#timerPause').disabled = true;
+  $('#timerPause').textContent = 'Pause'; $('#timerStatus').textContent = 'Set time and start';
+  $('#timerStatus').classList.remove('blink','text-green');
+  $('#timerH').value = $('#timerM').value = $('#timerS').value = '';
+  updateTimer();
+};
+
+let pomoEnd = 0, pomoRemaining = 25*60*1000, pomoRunning = false;
+let pomoIsWork = true, pomoSessions = parseInt(localStorage.getItem('pomoSessions')) || 0;
+$('#pomoSessions').textContent = pomoSessions;
+function updatePomo(){
+  if(pomoRunning){
+    pomoRemaining = Math.max(0, pomoEnd - Date.now());
+    if(pomoRemaining === 0){
+      pomoRunning = false;
+      if(pomoIsWork){
+        pomoSessions++; localStorage.setItem('pomoSessions', pomoSessions);
+        $('#pomoSessions').textContent = pomoSessions;
+      }
+      pomoIsWork =!pomoIsWork;
+      const mins = pomoIsWork? $('#workMin').value : $('#breakMin').value;
+      pomoRemaining = parseInt(mins) * 60 * 1000;
+      $('#pomoMode').textContent = pomoIsWork? 'Work' : 'Break';
+      new Audio('data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=').play().catch(()=>{});
+    }
+  }
+  const s = Math.floor(pomoRemaining / 1000) % 60;
+  const m = Math.floor(pomoRemaining / 60000);
+  $('#pomoTime').textContent = `${fmt2(m)}:${fmt2(s)}`;
+}
+$('#pomoStart').onclick = () => {
+  if(pomoRunning) return;
+  pomoEnd = Date.now() + pomoRemaining; pomoRunning = true;
+  $('#pomoStart').disabled = true; $('#pomoPause').disabled = false;
+};
+$('#pomoPause').onclick = () => {
+  pomoRunning = false; pomoRemaining = pomoEnd - Date.now();
+  $('#pomoStart').disabled = false; $('#pomoPause').disabled = true;
+};
+$('#pomoReset').onclick = () => {
+  pomoRunning = false; pomoIsWork = true;
+  pomoRemaining = parseInt($('#workMin').value) * 60 * 1000;
+  $('#pomoMode').textContent = 'Work';
+  $('#pomoStart').disabled = false; $('#pomoPause').disabled = true;
+  updatePomo();
+};
+$('#workMin').onchange = $('#breakMin').onchange = () => {
+  if(!pomoRunning){
+    pomoRemaining = parseInt($('#workMin').value) * 60 * 1000;
+    updatePomo();
+  }
+};
+
+$('#unixConvert').onclick = () => {
+  const ts = parseInt($('#unixInput').value);
+  if(!ts) return $('#unixResult').textContent = 'Enter valid timestamp';
+  const d = new Date(ts * 1000);
+  $('#unixResult').textContent = d.toLocaleString();
+};
+
+$('#downloadSelf').onclick = () => {
+  const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  const blob = new Blob([html], {type: 'text/html'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'realtime-pro.html';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+function tick(){
+  updateClock(); updateWorldClock(); updateStopwatch();
+  updateTimer(); updatePomo(); updateFPS();
+  requestAnimationFrame(tick);
+}
+
+updateClock(); updateWorldClock(); updateStopwatch(); updateTimer(); updatePomo(); tick();
+</script>
+</body>
+</html>
